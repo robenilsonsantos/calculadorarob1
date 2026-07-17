@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0"/>
+<title>Calculadora Rob — Gerenciamento de Risco</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0B0F0D; --panel:#121713; --panel2:#161C17; --border:#22302A; --border-soft:#1A231D;
+  --accent:#49E0A0; --accent-dim:#2C7A57; --accent-bg:rgba(73,224,160,.08);
+  --loss:#FF6B5B; --loss-bg:rgba(255,107,91,.08);
+  --text:#E7F2EC; --text2:#8AA398; --text3:#526056;
+  --r:10px; --rs:7px;
+}
+html,body{background:var(--bg);color:var(--text);min-height:100vh;font-family:'Inter',sans-serif;}
+input[type=number]{-moz-appearance:textfield;}
+input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;}
+.num{font-family:'IBM Plex Mono',monospace;}
+.disp{font-family:'Space Grotesk',sans-serif;}
+
+/* subtle scanline texture on background */
+body{
+  background-image:
+    radial-gradient(circle at 15% 0%, rgba(73,224,160,.05), transparent 45%),
+    repeating-linear-gradient(0deg, rgba(255,255,255,.012) 0px, rgba(255,255,255,.012) 1px, transparent 1px, transparent 3px);
+}
+
+.wrap{max-width:1180px;margin:0 auto;padding:2.25rem 1.5rem 4rem;}
+
+/* HEADER */
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:1rem;margin-bottom:2rem;flex-wrap:wrap;border-bottom:1px solid var(--border);padding-bottom:1.25rem;}
+.brand{display:flex;align-items:center;gap:.7rem;}
+.brand-mark{width:34px;height:34px;border-radius:8px;background:var(--accent-bg);border:1px solid var(--accent-dim);display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.brand-mark .dot{width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent);animation:pulse 2s infinite;}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.brand-name{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:19px;letter-spacing:-.2px;}
+.brand-name span{color:var(--accent);}
+.brand-sub{font-size:11px;color:var(--text3);letter-spacing:.3px;margin-top:1px;}
+.tabs{display:flex;gap:2px;background:var(--panel);border:1px solid var(--border);border-radius:100px;padding:3px;}
+.tab-btn{border:none;background:none;color:var(--text2);font-size:12.5px;font-weight:600;padding:.5rem 1rem;border-radius:100px;cursor:pointer;font-family:'Inter',sans-serif;transition:all .15s;letter-spacing:.2px;}
+.tab-btn.active{background:var(--accent);color:#062018;}
+.tab-btn:not(.active):hover{color:var(--text);}
+
+/* PANEL/CARD */
+.grid{display:grid;grid-template-columns:1.1fr .9fr;gap:1rem;}
+@media(max-width:920px){.grid{grid-template-columns:1fr;}}
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:var(--r);overflow:hidden;}
+.panel-hd{padding:.9rem 1.15rem;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.panel-title{font-family:'Space Grotesk',sans-serif;font-size:13.5px;font-weight:600;display:flex;align-items:center;gap:.5rem;}
+.panel-title .ix{color:var(--accent);font-family:'IBM Plex Mono',monospace;font-size:11px;}
+.panel-body{padding:1.15rem;}
+
+/* FORM */
+.fld{display:flex;flex-direction:column;gap:.35rem;margin-bottom:.85rem;}
+.fld label{font-size:10.5px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.5px;}
+.fld-row{display:grid;grid-template-columns:1fr 1fr;gap:.75rem;}
+.in-w{position:relative;display:flex;align-items:center;}
+.in-pfx{position:absolute;left:.8rem;color:var(--text3);font-size:13px;font-family:'IBM Plex Mono',monospace;pointer-events:none;}
+.in{width:100%;height:42px;background:#0E1310;border:1px solid var(--border);border-radius:var(--rs);color:var(--text);font-family:'IBM Plex Mono',monospace;font-size:14px;padding:0 .8rem;transition:border-color .15s;}
+.in.pl{padding-left:2rem;}
+.in:focus{outline:none;border-color:var(--accent-dim);box-shadow:0 0 0 3px var(--accent-bg);}
+.in::placeholder{color:var(--text3);}
+
+.result-box{background:var(--accent-bg);border:1px solid var(--accent-dim);border-radius:var(--rs);padding:.95rem 1.05rem;margin-top:.4rem;}
+.result-lbl{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#7FCBA6;margin-bottom:.3rem;}
+.result-val{font-family:'IBM Plex Mono',monospace;font-size:22px;font-weight:700;color:var(--text);letter-spacing:-.3px;}
+.result-sub{font-size:11px;color:var(--text2);margin-top:.25rem;}
+
+.btn-row{display:flex;gap:.6rem;margin-top:1rem;}
+.btn{flex:1;height:42px;border-radius:var(--rs);border:none;font-weight:700;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:.4rem;font-family:'Inter',sans-serif;transition:opacity .15s;}
+.btn-primary{background:var(--accent);color:#062018;}
+.btn-primary:hover{opacity:.88;}
+.btn-ghost{background:none;border:1px solid var(--border);color:var(--text2);}
+.btn-ghost:hover{border-color:var(--text3);color:var(--text);}
+
+/* GAUGE (signature element) */
+.gauge-w{display:flex;flex-direction:column;align-items:center;padding:1.5rem 1.15rem 1.15rem;}
+.gauge{position:relative;width:180px;height:180px;}
+.gauge svg{transform:rotate(-90deg);}
+.gauge-c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+.gauge-val{font-family:'IBM Plex Mono',monospace;font-size:26px;font-weight:700;letter-spacing:-.5px;}
+.gauge-lbl{font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.5px;margin-top:2px;}
+.gauge-legend{display:flex;gap:1.25rem;margin-top:1.1rem;}
+.leg-it{display:flex;align-items:center;gap:.4rem;font-size:11px;color:var(--text2);}
+.leg-dot{width:8px;height:8px;border-radius:50%;}
+
+/* TABLE */
+.tbl-outer{overflow-x:auto;}
+table{width:100%;min-width:460px;border-collapse:collapse;font-size:13px;}
+thead th{padding:.55rem .9rem;text-align:left;font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text3);border-bottom:1px solid var(--border);background:var(--panel2);}
+tbody td{padding:.6rem .9rem;border-bottom:1px solid var(--border-soft);font-family:'IBM Plex Mono',monospace;font-size:12.5px;}
+tbody tr:last-child td{border-bottom:none;}
+tbody tr.win{background:rgba(73,224,160,.045);}
+tbody tr.loss{background:rgba(255,107,91,.045);}
+tbody tr:hover{background:rgba(255,255,255,.02);}
+.op-badge{display:inline-flex;width:24px;height:24px;border-radius:50%;background:var(--panel2);border:1px solid var(--border);align-items:center;justify-content:center;font-size:10.5px;font-weight:700;}
+.op-badge.done{background:var(--text);color:#0B0F0D;border-color:var(--text);}
+.tag{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;padding:3px 8px;border-radius:100px;font-family:'Inter',sans-serif;}
+.tag.win{background:var(--accent-bg);color:var(--accent);border:1px solid var(--accent-dim);}
+.tag.loss{background:var(--loss-bg);color:var(--loss);border:1px solid rgba(255,107,91,.35);}
+.tag-btn{border:none;background:none;cursor:pointer;padding:4px 9px;border-radius:5px;font-size:10.5px;font-weight:700;font-family:'Inter',sans-serif;transition:background .12s;}
+.tag-btn.w{color:var(--accent);}
+.tag-btn.w:hover{background:var(--accent-bg);}
+.tag-btn.l{color:var(--loss);}
+.tag-btn.l:hover{background:var(--loss-bg);}
+.tbl-sum{border-top:1px solid var(--border);background:var(--panel2);padding:.9rem 1.15rem;display:flex;gap:1.75rem;flex-wrap:wrap;align-items:center;}
+.ts-lbl{font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text3);margin-bottom:2px;}
+.ts-val{font-family:'IBM Plex Mono',monospace;font-size:14.5px;font-weight:700;}
+.ts-val.g{color:var(--accent);} .ts-val.r{color:var(--loss);}
+
+/* STRIP metrics */
+.strip{display:grid;grid-template-columns:repeat(4,1fr);gap:.75rem;margin:1rem 0 1.25rem;}
+@media(max-width:768px){.strip{grid-template-columns:1fr 1fr;}}
+.strip-it{background:var(--panel);border:1px solid var(--border);border-radius:var(--r);padding:.9rem 1.05rem;}
+.strip-lbl{font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text3);margin-bottom:.4rem;}
+.strip-val{font-family:'IBM Plex Mono',monospace;font-size:19px;font-weight:700;}
+.strip-val.g{color:var(--accent);} .strip-val.r{color:var(--loss);}
+
+.hint{font-size:11.5px;color:var(--text3);line-height:1.55;margin-top:.6rem;}
+.pill{display:inline-flex;font-size:9px;font-weight:800;padding:2px 6px;border-radius:100px;background:var(--accent-bg);color:var(--accent);border:1px solid var(--accent-dim);margin-left:6px;vertical-align:middle;}
+
+.toast-c{position:fixed;bottom:1.25rem;right:1.25rem;z-index:800;display:flex;flex-direction:column;gap:.5rem;align-items:flex-end;}
+.toast{background:var(--text);color:#0B0F0D;border-radius:var(--rs);padding:.7rem .95rem;font-size:12.5px;font-weight:700;font-family:'Inter',sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.4);animation:tin .18s ease-out;}
+@keyframes tin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+.empty{text-align:center;padding:2.5rem 1rem;color:var(--text3);font-size:12.5px;}
+
+.plan-row{display:grid;grid-template-columns:36px 1fr 1fr;gap:.5rem;padding:.55rem .9rem;border-top:1px solid var(--border-soft);font-family:'IBM Plex Mono',monospace;font-size:12.5px;align-items:center;}
+.plan-row:first-child{border-top:none;}
+.plan-hd{display:grid;grid-template-columns:36px 1fr 1fr;gap:.5rem;padding:.5rem .9rem;background:var(--panel2);font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text3);}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="brand-mark"><div class="dot"></div></div>
+      <div>
+        <div class="brand-name">Calculadora <span>Rob</span></div>
+        <div class="brand-sub">CALCULADORA DE GERENCIAMENTO</div>
+      </div>
+    </div>
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="calc" id="tabCalc">Calculadora</button>
+      <button class="tab-btn" data-tab="plano" id="tabPlano">Plano diário</button>
+    </div>
+  </header>
+
+  <!-- STRIP -->
+  <div class="strip">
+    <div class="strip-it">
+      <div class="strip-lbl">Resultado esperado</div>
+      <div class="strip-val" id="mEsp">R$ —</div>
+    </div>
+    <div class="strip-it">
+      <div class="strip-lbl">Lucro projetado</div>
+      <div class="strip-val g" id="mLucro">R$ —</div>
+    </div>
+    <div class="strip-it">
+      <div class="strip-lbl">Capital atual</div>
+      <div class="strip-val" id="mCap">R$ —</div>
+    </div>
+    <div class="strip-it">
+      <div class="strip-lbl">Vitórias / Derrotas</div>
+      <div class="strip-val" id="mVD">0 / 0</div>
+    </div>
+  </div>
+
+  <!-- PAGE: CALC -->
+  <div id="pageCalc">
+    <div class="grid">
+
+      <!-- FORM PANEL -->
+      <div class="panel">
+        <div class="panel-hd">
+          <div class="panel-title"><span class="ix">01</span> Parâmetros da operação</div>
+        </div>
+        <div class="panel-body">
+          <div class="fld-row">
+            <div class="fld">
+              <label>Stop Loss</label>
+              <div class="in-w"><span class="in-pfx">R$</span><input class="in pl" type="text" id="capital" placeholder="1.000,00" inputmode="decimal"/></div>
+            </div>
+            <div class="fld">
+              <label>Nº de operações</label>
+              <div class="in-w"><input class="in" type="number" id="totalOps" placeholder="5" min="1" max="100"/></div>
+            </div>
+          </div>
+          <div class="fld-row">
+            <div class="fld">
+              <label>Vitórias esperadas</label>
+              <div class="in-w"><input class="in" type="number" id="wins" placeholder="3" min="1"/></div>
+            </div>
+            <div class="fld">
+              <label>Payout médio</label>
+              <div class="in-w"><input class="in" type="number" id="payout" placeholder="83" min="1" max="200"/><span class="in-pfx" style="left:auto;right:.8rem;">%</span></div>
+            </div>
+          </div>
+
+          <div class="fld-row" style="margin-bottom:1rem;">
+            <div class="fld" style="margin-bottom:0;">
+              <label>Assertividade esperada</label>
+              <div class="result-val" id="kpiAssert" style="font-size:20px;">—</div>
+            </div>
+            <div class="fld" style="margin-bottom:0;">
+              <label>Payout considerado</label>
+              <div class="result-val" id="kpiPayout" style="font-size:20px;">—</div>
+            </div>
+          </div>
+
+          <div class="result-box">
+            <div class="result-lbl">Stop loss diário (capital total)</div>
+            <div class="result-val" id="slVal">R$ —</div>
+            <div class="result-sub">Valor máximo que você pode perder nesta sessão.</div>
+          </div>
+
+          <div class="btn-row">
+            <button class="btn btn-primary" id="btnCalc">▶ Calcular gerenciamento</button>
+            <button class="btn btn-ghost" id="btnReset">↺ Limpar</button>
+          </div>
+          <div class="hint">O cálculo usa o método Masaniello: o valor de cada entrada é recalculado a cada resultado, com base no capital restante e nas vitórias ainda necessárias.</div>
+        </div>
+      </div>
+
+      <!-- GAUGE PANEL -->
+      <div class="panel">
+        <div class="panel-hd">
+          <div class="panel-title"><span class="ix">02</span> Assertividade</div>
+        </div>
+        <div class="gauge-w">
+          <div class="gauge">
+            <svg width="180" height="180" viewBox="0 0 180 180">
+              <circle cx="90" cy="90" r="76" fill="none" stroke="#1A231D" stroke-width="10"/>
+              <circle id="gaugeArc" cx="90" cy="90" r="76" fill="none" stroke="var(--accent)" stroke-width="10" stroke-linecap="round" stroke-dasharray="477.5" stroke-dashoffset="477.5"/>
+            </svg>
+            <div class="gauge-c">
+              <div class="gauge-val" id="gaugePct">—</div>
+              <div class="gauge-lbl">acerto</div>
+            </div>
+          </div>
+          <div class="gauge-legend">
+            <div class="leg-it"><span class="leg-dot" style="background:var(--accent)"></span>Vitórias: <b id="legW" class="num" style="margin-left:3px;color:var(--text)">0</b></div>
+            <div class="leg-it"><span class="leg-dot" style="background:var(--loss)"></span>Derrotas: <b id="legL" class="num" style="margin-left:3px;color:var(--text)">0</b></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TABLE PANEL -->
+    <div class="panel" style="margin-top:1rem;">
+      <div class="panel-hd">
+        <div class="panel-title"><span class="ix">03</span> Simulação de operações</div>
+      </div>
+      <div class="tbl-outer">
+        <table>
+          <thead><tr><th style="width:44px">Nº</th><th>Resultado</th><th>Entrada</th><th>Retorno</th><th>Capital</th></tr></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <div class="tbl-sum" id="tblSum" style="display:none;">
+        <div><div class="ts-lbl">Saldo do ciclo</div><div class="ts-val" id="tsSaldo">—</div></div>
+        <div><div class="ts-lbl">Operações realizadas</div><div class="ts-val" id="tsOps">—</div></div>
+        <div><div class="ts-lbl">Capital final</div><div class="ts-val" id="tsFinal">—</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAGE: PLANO -->
+  <div id="pagePlano" style="display:none;">
+    <div class="grid">
+      <div class="panel">
+        <div class="panel-hd"><div class="panel-title"><span class="ix">01</span> Calculadora do plano diário</div></div>
+        <div class="panel-body">
+          <div class="fld-row">
+            <div class="fld">
+              <label>Capital total</label>
+              <div class="in-w"><span class="in-pfx">R$</span><input class="in pl" type="text" id="prCapital" placeholder="1.000,00" inputmode="decimal"/></div>
+            </div>
+            <div class="fld">
+              <label>Dias de operação</label>
+              <div class="in-w"><input class="in" type="number" id="prDias" placeholder="5" min="1" max="90"/></div>
+            </div>
+          </div>
+          <div class="result-box">
+            <div class="result-lbl">Stop loss por dia</div>
+            <div class="result-val" id="prSlDia">R$ —</div>
+            <div class="result-sub">Capital total ÷ dias de operação.</div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" id="btnPrCalc">▶ Calcular plano</button>
+            <button class="btn btn-ghost" id="btnPrReset">↺ Limpar</button>
+          </div>
+          <div class="hint">Esse limite diário protege o capital de uma sequência ruim: ao atingi-lo, encerre as operações do dia.</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-hd"><div class="panel-title"><span class="ix">02</span> Distribuição por dia</div></div>
+        <div id="planTable">
+          <div class="empty">Preencha os campos ao lado para gerar o plano.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="toast-c" id="toastC"></div>
+
+<script>
+// ═══ UTILS ═══
+function brl(v){return 'R$ '+Math.abs(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function brlInt(v){return 'R$ '+Math.round(Math.abs(v)).toLocaleString('pt-BR');}
+function parseCap(s){s=String(s).trim().replace(/[^\d,\.]/g,'');if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');return parseFloat(s)||0;}
+function toast(msg,ico){
+  var c=document.getElementById('toastC'),t=document.createElement('div');
+  t.className='toast';t.textContent=(ico||'✓')+'  '+msg;
+  c.appendChild(t);
+  setTimeout(function(){t.style.opacity='0';setTimeout(function(){t.remove();},200);},2600);
+}
+
+// ═══ MASANIELLO (staking recursivo) ═══
+var _F={},_K={};
+function masF(n,w,q){
+  if(w<=0) return 1; if(w>n) return 0;
+  var k=n+','+w+','+q;
+  if(_F[k]!==undefined) return _F[k];
+  if(w===n){var r=Math.pow(1+q,n);_F[k]=r;_K[k]=1;return r;}
+  var f1=masF(n-1,w-1,q),f=masF(n-1,w,q);
+  var kv=(f-f1)/(q*f1+f);_K[k]=kv;
+  var r=(1+kv*q)*f1;_F[k]=r;return r;
+}
+function masInv(cap,n,w,q){
+  if(w<=0||n<=0||cap<=0) return 0; if(w>n) w=n;
+  masF(n,w,q);
+  var k=_K[n+','+w+','+q]||0;
+  return Math.round(cap*k);
+}
+
+// ═══ ESTADO ═══
+var S={active:false,fin:false,capital:0,N:0,W:0,q:0,ops:[],wins:0,losses:0,capAtual:0,wRest:0,espR:0,lucroE:0};
+
+function syncAssert(){
+  var t=parseInt(document.getElementById('totalOps').value)||0;
+  var w=parseInt(document.getElementById('wins').value)||0;
+  var pay=parseInt(document.getElementById('payout').value)||0;
+  var p=(t>0 && w>0) ? Math.round(w/t*100) : 0;
+  document.getElementById('kpiAssert').textContent = p>0 ? p+'%' : '—';
+  document.getElementById('kpiPayout').textContent = pay>0 ? pay+'%' : '—';
+}
+
+function calcular(){
+  var capital=parseCap(document.getElementById('capital').value);
+  var N=parseInt(document.getElementById('totalOps').value)||0;
+  var W=parseInt(document.getElementById('wins').value)||0;
+  var pay=parseInt(document.getElementById('payout').value)||0;
+  if(!capital||capital<=0){toast('Informe o capital total.','⚠');return;}
+  if(!N||N<=0){toast('Informe o número de operações.','⚠');return;}
+  if(!W||W<=0){toast('Informe as vitórias esperadas.','⚠');return;}
+  if(!pay||pay<=0){toast('Informe o payout médio.','⚠');return;}
+  if(W>N){toast('Vitórias não podem superar o total de operações.','⚠');return;}
+
+  var q=pay/100;
+  for(var n=1;n<=N;n++) for(var w=1;w<=n;w++) masF(n,w,q);
+  var espR=capital*masF(N,W,q), lucroE=espR-capital, inv0=masInv(capital,N,W,q);
+
+  S={capital:capital,N:N,W:W,q:q,ops:[],wins:0,losses:0,capAtual:capital,wRest:W,active:true,fin:false,espR:espR,lucroE:lucroE};
+  for(var i=0;i<N;i++) S.ops.push({id:i+1,status:'pending',inv:i===0?inv0:0,ret:0,capApos:null});
+
+  document.getElementById('slVal').textContent=brl(capital);
+  renderAll();
+  toast('Gerenciamento calculado!','✓');
+}
+
+function resetar(){
+  S={active:false,fin:false,capital:0,N:0,W:0,q:0,ops:[],wins:0,losses:0,capAtual:0,wRest:0,espR:0,lucroE:0};
+  ['capital','totalOps','wins','payout'].forEach(function(id){document.getElementById(id).value='';});
+  document.getElementById('slVal').textContent='R$ —';
+  renderAll();
+  toast('Campos limpos.','↺');
+}
+
+function reg(idx,tipo){
+  if(!S.active||S.fin) return;
+  var op=S.ops[idx]; if(op.status!=='pending') return;
+  var inv=op.inv, q=S.q;
+  if(tipo==='win'){
+    var ret=parseFloat((inv*q).toFixed(2));
+    op.ret=ret; op.status='win';
+    S.capAtual=parseFloat((S.capAtual+ret).toFixed(2));
+    S.wins++; S.wRest--;
+  } else {
+    op.ret=-inv; op.status='loss';
+    S.capAtual=parseFloat((S.capAtual-inv).toFixed(2));
+    S.losses++;
+  }
+  op.capApos=S.capAtual;
+  var px=idx+1;
+  if(px<S.N && S.wRest>0){
+    S.ops[px].inv=masInv(S.capAtual,S.N-px,S.wRest,q);
+  }
+  checkFim(idx);
+  renderAll();
+}
+
+function desfazer(idx){
+  var op=S.ops[idx]; if(op.status==='pending') return;
+  if(op.status==='win'){S.capAtual-=op.ret;S.wins--;S.wRest++;}
+  else{S.capAtual-=op.ret;S.losses--;} // ret is negative for loss, subtracting adds it back
+  op.status='pending';op.ret=0;op.capApos=null;S.fin=false;
+  var inv=masInv(S.capAtual,S.N-idx,S.wRest,S.q);
+  S.ops[idx].inv=inv;
+  for(var i=idx+1;i<S.N;i++) S.ops[i]={id:i+1,status:'pending',inv:0,ret:0,capApos:null};
+  renderAll();
+}
+
+function checkFim(idx){
+  var saldo=S.capAtual-S.capital;
+  if(saldo>=S.lucroE-0.5 || S.capAtual<=0.5 || idx>=S.N-1 || S.ops.every(function(o){return o.status!=='pending';})){
+    S.fin=true;
+    S.ops.forEach(function(o){if(o.status==='pending')o.status='skip';});
+  }
+}
+
+// ═══ RENDER ═══
+function renderAll(){ renderStrip(); renderGauge(); renderTable(); renderSum(); }
+
+function renderStrip(){
+  if(!S.active){
+    document.getElementById('mEsp').textContent='R$ —';
+    document.getElementById('mLucro').textContent='R$ —';
+    document.getElementById('mCap').textContent='R$ —';
+    document.getElementById('mVD').textContent='0 / 0';
+    return;
+  }
+  document.getElementById('mEsp').textContent=brl(S.espR);
+  document.getElementById('mLucro').textContent=brl(S.lucroE);
+  document.getElementById('mCap').textContent=brl(S.capAtual);
+  document.getElementById('mVD').textContent=S.wins+' / '+S.losses;
+}
+
+function renderGauge(){
+  var tot=S.wins+S.losses, acc=tot>0?Math.round(S.wins/tot*100):0;
+  document.getElementById('gaugePct').textContent=tot>0?acc+'%':'—';
+  document.getElementById('legW').textContent=S.wins;
+  document.getElementById('legL').textContent=S.losses;
+  var circumference=477.5;
+  var arc=document.getElementById('gaugeArc');
+  arc.setAttribute('stroke-dashoffset', circumference-(circumference*acc/100));
+  arc.style.stroke = acc>=50 ? 'var(--accent)' : 'var(--loss)';
+}
+
+function renderTable(){
+  var tb=document.getElementById('tbody');
+  if(!S.active||!S.ops.length){
+    tb.innerHTML='<tr><td colspan="5" class="empty">Configure os parâmetros e clique em Calcular.</td></tr>';
+    return;
+  }
+  var ai=S.fin?-1:S.ops.findIndex(function(o){return o.status==='pending';});
+  tb.innerHTML=S.ops.map(function(op,i){
+    var isA=i===ai;
+    var rc=op.status==='win'?'win':op.status==='loss'?'loss':'';
+    var badgeCls=(isA||op.status==='win'||op.status==='loss')?'op-badge done':'op-badge';
+    var res='';
+    if(op.status==='win') res='<span class="tag win">WIN</span> <button class="tag-btn" style="color:var(--text3)" onclick="desfazer('+i+')">desfazer</button>';
+    else if(op.status==='loss') res='<span class="tag loss">LOSS</span> <button class="tag-btn" style="color:var(--text3)" onclick="desfazer('+i+')">desfazer</button>';
+    else if(op.status==='skip') res='<span style="color:var(--text3)">— não realizada</span>';
+    else if(isA) res='<button class="tag-btn w" onclick="reg('+i+',\'win\')">✓ WIN</button><button class="tag-btn l" onclick="reg('+i+',\'loss\')">✕ LOSS</button>';
+    else res='<span style="color:var(--text3)">aguardando</span>';
+    var inv=op.inv>0?brlInt(op.inv):'<span style="color:var(--text3)">—</span>';
+    var ret='<span style="color:var(--text3)">—</span>';
+    if(op.status==='win') ret='<span style="color:var(--accent);font-weight:700">+'+brl(op.ret)+'</span>';
+    if(op.status==='loss') ret='<span style="color:var(--loss);font-weight:700">-'+brl(Math.abs(op.ret))+'</span>';
+    var cap='<span style="color:var(--text3)">—</span>';
+    if(op.capApos!==null){
+      var d=op.capApos-S.capital;
+      cap='<span style="font-weight:700;color:'+(d>0?'var(--accent)':d<0?'var(--loss)':'var(--text)')+'">'+brl(op.capApos)+'</span>';
+    }
+    return '<tr class="'+rc+'"><td><span class="'+badgeCls+'">'+op.id+'</span></td><td>'+res+'</td><td>'+inv+'</td><td>'+ret+'</td><td>'+cap+'</td></tr>';
+  }).join('');
+}
+
+function renderSum(){
+  var el=document.getElementById('tblSum');
+  if(!S.active){el.style.display='none';return;}
+  el.style.display='flex';
+  var saldo=S.capAtual-S.capital;
+  var sEl=document.getElementById('tsSaldo');
+  sEl.textContent=(saldo>=0?'+':'-')+brl(Math.abs(saldo));
+  sEl.className='ts-val '+(saldo>=0?'g':'r');
+  document.getElementById('tsOps').textContent=(S.wins+S.losses)+' de '+S.N;
+  document.getElementById('tsFinal').textContent=brl(S.capAtual);
+}
+
+// ═══ PLANO DIÁRIO ═══
+function calcularPlano(){
+  var cap=parseCap(document.getElementById('prCapital').value);
+  var dias=parseInt(document.getElementById('prDias').value)||0;
+  if(cap<=0||dias<=0){toast('Preencha os campos do plano.','⚠');return;}
+  var slDia=cap/dias;
+  document.getElementById('prSlDia').textContent='-'+brl(slDia);
+
+  var rows='<div class="plan-hd"><div>Dia</div><div>Capital</div><div>Stop do dia</div></div>';
+  for(var d=1;d<=dias;d++){
+    rows+='<div class="plan-row"><div><span class="op-badge">'+d+'</span></div><div>'+brl(cap)+'</div><div style="color:var(--loss)">-'+brl(slDia)+'</div></div>';
+  }
+  document.getElementById('planTable').innerHTML=rows;
+  toast('Plano calculado!','✓');
+}
+function resetarPlano(){
+  document.getElementById('prCapital').value='';
+  document.getElementById('prDias').value='';
+  document.getElementById('prSlDia').textContent='R$ —';
+  document.getElementById('planTable').innerHTML='<div class="empty">Preencha os campos ao lado para gerar o plano.</div>';
+}
+
+// ═══ TABS ═══
+function showTab(tab){
+  document.getElementById('pageCalc').style.display = tab==='calc'?'block':'none';
+  document.getElementById('pagePlano').style.display = tab==='plano'?'block':'none';
+  document.getElementById('tabCalc').classList.toggle('active', tab==='calc');
+  document.getElementById('tabPlano').classList.toggle('active', tab==='plano');
+}
+
+// ═══ EVENTS ═══
+document.getElementById('btnCalc').addEventListener('click', calcular);
+document.getElementById('btnReset').addEventListener('click', resetar);
+document.getElementById('btnPrCalc').addEventListener('click', calcularPlano);
+document.getElementById('btnPrReset').addEventListener('click', resetarPlano);
+document.getElementById('tabCalc').addEventListener('click', function(){showTab('calc');});
+document.getElementById('tabPlano').addEventListener('click', function(){showTab('plano');});
+
+document.getElementById('capital').addEventListener('blur', function(){
+  var v=parseCap(this.value);
+  if(v>0) this.value=v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+});
+document.getElementById('prCapital').addEventListener('blur', function(){
+  var v=parseCap(this.value);
+  if(v>0) this.value=v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+});
+document.getElementById('totalOps').addEventListener('blur', function(){
+  var v=parseInt(this.value); if(v){var w=document.getElementById('wins'); if(parseInt(w.value)>v) w.value=v;}
+});
+['totalOps','wins','payout'].forEach(function(id){
+  document.getElementById(id).addEventListener('input', syncAssert);
+});
+
+renderAll();
+syncAssert();
+</script>
+</body>
+</html>
